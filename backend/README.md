@@ -1,25 +1,31 @@
-# NeuroScan AI - Deep Learning Inference Backend
+# NeuroScan AI — inference service
 
-Native Python neural inference server hosting the fine-tuned MobileNetV2 chest radiograph diagnostic model (`model.h5`).
+FastAPI wrapper around `neuroscan.engine.Engine`. Interactive API docs at `http://127.0.0.1:8000/docs`.
 
-## Structure
-- `server_inference.py`: High-throughput HTTP server with CORS support serving predictions on `http://127.0.0.1:5005/predict`.
-- `model.h5`: Trained Keras/TensorFlow model weights for binary thoracic classification (Normal vs Pneumonia).
-- `requirements.txt`: Python package requirements (TensorFlow, NumPy, Pillow, h5py).
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | `/api/v1/health` | `loading` / `ready` / `error`, loaded ensemble members |
+| GET | `/api/v1/model-card` | members, provenance, methods, held-out metrics from `weights/*/metrics.json` |
+| POST | `/api/v1/analyze` | multipart `file` (DICOM/PNG/JPEG), `force`, `reference`, `store` → full result |
+| GET | `/api/v1/studies` | worklist sorted by AI triage (urgent → abnormal → review → no finding) |
+| GET / DELETE | `/api/v1/studies/{id}` | stored result incl. reviews / delete |
+| GET | `/api/v1/studies/{id}/report.txt` | plain-text report |
+| POST | `/api/v1/studies/{id}/review` | radiologist feedback: `{verdicts: {label: agree|disagree|unsure}, missed_findings, note}` |
+| GET | `/api/v1/feedback/summary` | per-label agreement across all reviews |
 
-## Running the Backend
+Configuration (environment variables):
 
-Ensure you have installed dependencies:
-```bash
-pip install -r backend/requirements.txt
-```
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `NEUROSCAN_WEIGHTS_DIR` | `weights/` | where trained runs are discovered |
+| `NEUROSCAN_XRV_MEMBERS` | `all,nih,chex,pc,mimic_ch` | pretrained ensemble members (empty = none) |
+| `NEUROSCAN_TTA` | `4` | test-time augmentations per member (1–6) |
+| `NEUROSCAN_MC_SAMPLES` | `8` | MC-dropout samples for project-trained models |
+| `NEUROSCAN_Z` / `NEUROSCAN_MARGIN` | `1.0` / `0.08` | uncertainty interval width / borderline margin |
+| `NEUROSCAN_SEGMENTATION` | `1` | anatomy segmentation (needed for CTR, regions, anatomy gate) |
+| `NEUROSCAN_DB` | `backend/data/neuroscan.db` | SQLite worklist |
+| `NEUROSCAN_CORS` | `*` | allowed origins (comma-separated) |
 
-Start the inference server:
-```bash
-python backend/server_inference.py
-```
-or from the root via npm:
-```bash
-npm run backend
-```
-The server will warm up the neural pipeline and listen on `http://127.0.0.1:5005/predict`.
+Privacy: uploaded files are not written to disk; the stored study contains the 512 px processed image, model
+outputs and the report. DICOM headers are read only for non-identifying acquisition tags (modality, view
+position, pixel spacing); patient tags are parsed by pydicom in memory but never extracted, returned or stored.

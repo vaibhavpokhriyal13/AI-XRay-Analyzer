@@ -1,11 +1,12 @@
 {
-  "name": "ai-xray-analyzer",
-  "version": "1.0.0",
+  "name": "neuroscan-ai",
+  "version": "2.0.0",
   "private": true,
   "scripts": {
     "dev": "npm --prefix frontend run dev",
     "build": "npm --prefix frontend run build",
     "start": "npm --prefix frontend run start",
-    "backend": "python backend/server_inference.py"
+    "backend": "python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000",
+    "test": "python -m pytest -q tests"
   }
 }

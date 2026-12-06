@@ -26,3 +26,12 @@ dataset/
 runs/
 logs/
 weights/
+
+# NeuroScan v2
+backend/data/
+cache/
+weights/**/*.pt
+weights/**/*.npz
+!weights/README.md
+*.u8
+.pytest_cache/

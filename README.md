@@ -1,100 +1,111 @@
-# NeuroScan AI — Advanced Chest Radiograph Intelligence Platform
+# NeuroScan AI v2 — Explainable, Uncertainty-Aware Chest Radiograph Intelligence
 
-A high-performance, clinical-grade chest X-ray intelligence web application built with **Next.js (Pure JavaScript)**, tailored for instant deployment to **Vercel** with decoupled cloud AI inference.
+> **Research prototype — not a medical device.** Not cleared or validated for clinical use. All outputs are model
+> estimates that must be reviewed by a qualified radiologist.
 
----
+NeuroScan AI detects **14–18 thoracic findings** on frontal chest X-rays (multi-label), explains each prediction
+with **Grad-CAM++ mapped onto segmented anatomy**, quantifies **uncertainty** with a cross-institution model
+ensemble, **measures the cardiothoracic ratio**, refuses inputs that are not chest radiographs, and renders a
+**structured report in which every sentence links to its evidence**. A radiologist-feedback loop records
+agreement per finding. Training runs on a free Kaggle GPU with a **leak-free, patient-level** NIH ChestX-ray14
+protocol and produces bootstrap-CI metrics that the UI displays verbatim.
 
-## 🌟 Key Architecture & Capabilities
-
-1. **Pure JavaScript Frontend (Vercel Ready)**:
-   - Built with Next.js and pure JavaScript (`.js` / `.jsx`) — zero TypeScript complexity.
-   - Deployable in seconds to **Vercel** via GitHub integration.
-   - Responsive Cyberpunk × Apple Medical dark UI with glassmorphism and HUD diagnostics.
-
-2. **Interactive Radiological Workstation**:
-   - **Real-Time Windowing**: Granular Brightness (40–180%) and Contrast (40–220%) adjustments.
-   - **Bone Windowing**: Instant inversion filter to inspect bone density and fractures.
-   - **Interactive Canvas**: Smooth zoom (up to 300%), viewport panning, and anatomical reticle grids.
-
-3. **Clinical Intelligence & Export**:
-   - Primary neural verdict (Normal vs. Pneumonia Detected) with confidence gauge.
-   - Stratified risk severity (Low, Moderate, Critical).
-   - Granular anatomical observations (Lung Fields, Parenchymal Texture, Cardiac Silhouette, Pleural Spaces).
-   - **1-Click PDF / Print Medical Report**: Formatted clinical lab report with patient info, radiograph thumbnail, findings table, and physician signature signoff.
-
-4. **Zero-Client Compute Architecture**:
-   - Runs smoothly on any computer, mobile device, or browser without requiring a local GPU or heavy Python installations.
-   - Connects to your custom trained `model.h5` hosted on free cloud containers (Hugging Face / Render) or runs standalone on Vercel Edge.
+Why v2 exists — the v1 audit (syntax-broken training script, test set used for model selection, a backend that
+*fabricated diagnoses from a checksum of the image bytes* when offline) is documented in
+[docs/01_AUDIT_AND_ROADMAP.md](docs/01_AUDIT_AND_ROADMAP.md).
 
 ---
 
-## 🚀 Quick Start (Local Development)
-
-### 1. Start the Neural Inference Backend (Python)
-```bash
-python backend/server_inference.py
-# or via npm:
-npm run backend
-```
-*(Loads `backend/model.h5` and serves predictions at `http://127.0.0.1:5005/predict`)*
-
-### 2. Start the Frontend Workstation (Next.js)
-```bash
-npm run dev
-# or:
-cd frontend && npm run dev
-```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
-
----
-
-## ☁️ Deploying to Vercel (1-Click)
-
-1. Push your project to GitHub.
-2. Go to [Vercel Dashboard](https://vercel.com/new).
-3. Import your GitHub repository.
-4. Set the **Root Directory** to `frontend`.
-5. Click **Deploy**!
-   *(Your app will be live globally on an ultra-fast CDN with zero server configuration).*
-
----
-
-## 🎯 How to Train Your Model to >95-98% Accuracy (Free Cloud GPU)
-
-Your computer does not need a GPU to train high-accuracy deep learning models!
-
-We provided an optimized training pipeline in [`training/train_colab.py`](training/train_colab.py) ready for **Google Colab's Free T4 GPU**:
-- **Two-Stage Transfer Learning**: Feature extraction warmup + convolutional fine-tuning of top MobileNetV2 layers.
-- **Class-Imbalance Weighting**: Automatically balances Normal vs Pneumonia classes.
-- **Adaptive Learning Rates & Checkpointing**: Saves `model_high_accuracy.h5` at peak validation accuracy.
-
-Detailed instructions are available in [`training/README.md`](training/README.md).
-
----
-
-## 📁 Project Structure
+## Pipeline
 
 ```
-AI-XRay-Analyzer/
-├── web/                           # Next.js Pure JavaScript web app (Vercel)
-│   ├── components/               # Navbar, Viewer, UploadZone, FindingsPanel, etc.
-│   ├── pages/                    # Workstation page & /api/analyze endpoint
-│   ├── styles/globals.css        # Cyber-medical styling & print layout
-│   └── package.json
-│
-├── training/
-│   ├── train_colab.py            # High-accuracy (>95-98%) Colab training script
-│   └── README.md                 # 1-click training guide
-│
-├── cloud_inference/              # Optional microservice for hosting model.h5
-│   ├── app.py                    # FastAPI prediction service
-│   ├── requirements.txt
-│   └── Dockerfile
-│
-└── model.h5                      # Base trained model weights
+DICOM / PNG / JPEG
+  │  neuroscan.imaging      decode (MONOCHROME1, VOI window), centre crop, resize — one function for train & serve
+  ▼
+  │  neuroscan.quality      resolution, grayscale, contrast, saturation, DICOM modality / view position
+  │  neuroscan.anatomy      ChestX-Det PSPNet → lungs, heart, mediastinum → anatomy-plausibility OOD gate,
+  │                         6 lung zones, cardiothoracic ratio, laterality check
+  ▼                         (fails → analysis withheld)
+  │  neuroscan.engine       ensemble of DenseNet-121 members × test-time augmentation (× MC-dropout)
+  │                         → operating-point-normalised score, σ, interval, entropy, status
+  │  neuroscan.xai          Grad-CAM++ (hook-free, head-only backward) → heatmap, boxes, zone attribution
+  ▼
+  │  neuroscan.report       deterministic structured report + triage (urgent / abnormal / review / none)
+  ▼
+FastAPI (backend/app.py) ── SQLite worklist + radiologist reviews ── Next.js workstation (frontend/)
 ```
+
+| Feature | Where | Notes |
+|---------|-------|-------|
+| Multi-label classification (NIH-14 + 4) | `neuroscan/models.py`, `engine.py` | uniform adapter API for pretrained and project-trained models |
+| Uncertainty | `engine.py` | spread across 5 institution-specific models × 4 TTA views; "indeterminate" when the interval straddles the operating point |
+| Explainability | `xai.py` | Grad-CAM / Grad-CAM++ for every label in ~0.3 s on CPU |
+| Anatomical localisation | `anatomy.py` | heatmap mass per lung zone / cardiac silhouette; CTR calipers in the viewer |
+| Classifier ↔ measurement cross-check | `report.py` | flags cardiomegaly score vs. measured CTR discordance |
+| OOD / quality gate | `quality.py` | colour photos and non-chest images are rejected before classification |
+| Grounded report | `report.py` | template-rendered; each statement carries `evidence` (scores, interval, regions, measurement) |
+| LLM plain-language summary (optional) | `frontend/pages/api/narrative.js`, `lib/grounding.js` | LLM sees only structured facts; output is machine-checked for unsupported findings / treatment advice |
+| Human-in-the-loop | `backend/app.py` `/review`, `/feedback/summary` | per-label radiologist agreement |
+| DICOM | `imaging.py` | non-identifying tags only |
+| Training | `train.py`, `data.py`, `losses.py` | patient-level split, memmap cache, ASL, AMP, EMA, warm-up+cosine, early stop on val |
+| Evaluation | `evaluate.py`, `metrics.py`, `localization.py` | AUROC/AUPRC with patient-clustered bootstrap CIs, Youden thresholds, temperature scaling, ECE, pointing game / IoU |
 
 ---
 
-## ⚖️ Disclaimer
-*NeuroScan AI is designed for research, education, and clinical decision support. Automated interpretations must always be verified by a licensed radiologist or medical professional.*
+## Quick start (Windows, CPU only)
+
+Requirements: Python 3.11, Node 18+. About 1.5 GB disk for PyTorch + ~250 MB pretrained weights (downloaded on
+first start into `%USERPROFILE%\.torchxrayvision`).
+
+```powershell
+py -3.11 -m venv .venv   # or: uv venv .venv --python 3.11
+.venv\Scripts\pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+.venv\Scripts\pip install -r requirements-train.txt
+```
+
+```powershell
+$env:PYTHONIOENCODING="utf-8"; .venv\Scripts\python -m uvicorn backend.app:app --port 8000
+```
+
+```powershell
+cd frontend; npm install; npm run dev
+```
+
+Open http://localhost:3000. Typical CPU latency is ~8–10 s per study (segmentation ≈ 4–5 s, 5-model × 4-view
+ensemble ≈ 2.5–3.5 s, Grad-CAM++ for all labels ≈ 0.3 s). Set `NEUROSCAN_XRV_MEMBERS=all` and `NEUROSCAN_TTA=1`
+for a fast single-model mode.
+
+Tests: `.venv\Scripts\python -m pytest -q tests` (21 tests: leakage, metrics, calibration, DICOM, QC, Grad-CAM,
+report grounding, training smoke run, NIH-layout end-to-end run, API round-trip).
+
+## Training your own model (free cloud GPU)
+
+See [docs/02_TRAINING_AND_EVALUATION.md](docs/02_TRAINING_AND_EVALUATION.md) and
+[notebooks/neuroscan_kaggle_train.ipynb](notebooks/neuroscan_kaggle_train.ipynb). Copy the exported run folder
+into `weights/` and restart the backend: your model becomes the primary model and its held-out metrics appear on
+the Model card page.
+
+## Repository layout
+
+```
+neuroscan/            core library (data, models, training, evaluation, XAI, anatomy, QC, report, engine)
+backend/              FastAPI service, Dockerfile
+frontend/             Next.js radiology workstation (worklist, viewer, findings, report, review, model card)
+notebooks/            Kaggle training/evaluation notebook
+tests/                pytest suite
+weights/              drop-in folder for trained runs
+docs/                 audit & roadmap, training/evaluation protocol, research notes
+```
+
+## Results
+
+**No results produced by this project are reported here yet.** Numbers may only be copied from a
+`weights/<run>/metrics.json` produced by `neuroscan.evaluate` on the patient-disjoint NIH test split. The
+TorchXRayVision members used out of the box are third-party models; their published performance belongs to
+Cohen et al. (2022) and is not re-reported here.
+
+## Credits
+
+TorchXRayVision (Cohen et al., MIDL 2022) — pretrained DenseNet-121 members and the ChestX-Det PSPNet segmenter.
+NIH ChestX-ray14 (Wang et al., CVPR 2017). Asymmetric Loss (Ridnik et al., ICCV 2021). Grad-CAM (Selvaraju et al.,
+ICCV 2017), Grad-CAM++ (Chattopadhay et al., WACV 2018). Temperature scaling (Guo et al., ICML 2017).
