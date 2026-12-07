@@ -1,0 +1,6 @@
+# Deployment requirements (Render and other Linux hosts) for the inference backend.
+# CPU-only PyTorch wheels: the default PyPI build bundles CUDA (~2.5 GB) and is useless without a GPU.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.5.1+cpu
+torchvision==0.20.1+cpu
+-r backend/requirements.txt

@@ -78,6 +78,14 @@ for a fast single-model mode.
 Tests: `.venv\Scripts\python -m pytest -q tests` (21 tests: leakage, metrics, calibration, DICOM, QC, Grad-CAM,
 report grounding, training smoke run, NIH-layout end-to-end run, API round-trip).
 
+## Deploying the backend (Render)
+
+`render.yaml` and the root `requirements.txt` (CPU-only PyTorch) configure a Render web service:
+start command `uvicorn backend.app:app --host 0.0.0.0 --port $PORT`, health check `/api/v1/health`. The free plan
+(512 MB) runs a slim mode — one model, no anatomy segmentation (≈ 400 MB measured). That mode has no CTR, no
+lung-zone attribution and no anatomy out-of-distribution gate. The full system needs ≈ 1 GB (a 2 GB plan, or any
+host with more memory). Point the frontend at the service with `NEXT_PUBLIC_BACKEND_URL`.
+
 ## Training your own model (free cloud GPU)
 
 See [docs/02_TRAINING_AND_EVALUATION.md](docs/02_TRAINING_AND_EVALUATION.md) and
