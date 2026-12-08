@@ -11,12 +11,13 @@ function Evaluation({ ev }) {
       <h2>Held-out test evaluation · run “{ev.run}”</h2>
       <div className="small muted" style={{ marginBottom: 10 }}>
         {m.model.arch} @ {m.model.input_size}px · created {m.created_utc} · {t.n_images} images / {t.n_patients} patients ·
-        bootstrap unit: {t.bootstrap?.unit} (n={t.bootstrap?.n_boot}). Thresholds and temperatures were fitted on validation only.
+        bootstrap unit: {t.bootstrap?.unit} (n={t.bootstrap?.n_boot}). Calibration ({m.calibration?.method || 'temperature'} scaling) and
+        thresholds were fitted on validation only.{m.note ? ` Note: ${m.note}` : ''}
       </div>
       <div className="row wrap" style={{ gap: 24, marginBottom: 12 }}>
         <div><div className="tiny muted">Macro AUROC</div><div className="mono" style={{ fontSize: 22 }}>{fmt(t.macro_auroc, 3)}</div><div className="tiny dim">95% CI {ci(t.macro_auroc_ci95)}</div></div>
         <div><div className="tiny muted">Macro AUPRC</div><div className="mono" style={{ fontSize: 22 }}>{fmt(t.macro_auprc, 3)}</div></div>
-        <div><div className="tiny muted">Macro ECE (calibrated)</div><div className="mono" style={{ fontSize: 22 }}>{fmt(t.macro_ece, 3)}</div>
+        <div><div className="tiny muted">Macro ECE (after {m.calibration?.method || 'temperature'} scaling)</div><div className="mono" style={{ fontSize: 22 }}>{fmt(t.macro_ece, 3)}</div>
           <div className="tiny dim">uncalibrated {fmt(m.test_uncalibrated_macro_ece, 3)}</div></div>
       </div>
       <table className="t">
@@ -78,6 +79,15 @@ function Card() {
               <td className="small">{m.provenance.source}</td><td className="small muted">{m.labels.length}: {m.labels.join(', ')}</td></tr>
           ))}</tbody>
         </table>
+        {card.members.filter((m) => m.calibration).map((m) => (
+          <div key={`${m.name}-cal`} className={`callout small ${m.calibration.labels_within_max_ece.length ? '' : 'err'}`} style={{ marginTop: 10 }}>
+            <b className="mono">{m.name}</b> calibration: {m.calibration.method}; held-out macro ECE {fmt(m.calibration.test_macro_ece, 3)}.
+            {' '}Probabilities are shown as “calibrated” only for labels with test ECE ≤ {m.calibration.max_ece} and ≥ {m.calibration.min_positives} test positives
+            {m.calibration.labels_within_max_ece.length
+              ? `: ${m.calibration.labels_within_max_ece.join(', ')}.`
+              : ' — currently none, so the workstation shows only threshold-relative scores for this model.'}
+          </div>
+        ))}
         <div className="callout warn small" style={{ marginTop: 10 }}>
           Members trained on NIH ChestX-ray14 (xrv/all, xrv/nih) must not be evaluated on NIH test images. The training pipeline
           therefore initialises from CheXpert-only weights and evaluates on the official, patient-disjoint NIH test split.

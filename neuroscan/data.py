@@ -116,9 +116,15 @@ def build_cache(df: pd.DataFrame, image_paths: dict[str, Path], out_dir: str | P
     mm_path = out_dir / f"images_{size}{'_clahe' if use_clahe else ''}.u8"
     done_flag = mm_path.with_suffix(".done")
     order = df["image"].tolist()
-    (out_dir / "order.json").write_text(json.dumps(order))
-    if done_flag.exists():
+    order_file = out_dir / f"{mm_path.stem}.order.json"
+    # A finished cache is only reusable if it was built for exactly this image order;
+    # otherwise rows would silently pair images with another image's labels.
+    # (v2.0 caches wrote order.json *before* checking the done flag, so it cannot vouch for
+    # the cached rows; such caches are rebuilt once.)
+    if done_flag.exists() and order_file.exists() and json.loads(order_file.read_text()) == order:
         return mm_path
+    done_flag.unlink(missing_ok=True)
+    order_file.write_text(json.dumps(order))
 
     mm = np.memmap(mm_path, dtype=np.uint8, mode="w+", shape=(len(order), size, size))
 

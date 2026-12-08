@@ -189,8 +189,12 @@ class NeuroScanNet(ClassifierAdapter):
         self.classifier = nn.Linear(feat_dim, L)
         # Prior-probability bias init (~5% prevalence) stabilises early multi-label training.
         nn.init.constant_(self.classifier.bias, -math.log((1 - 0.05) / 0.05))
+        # Calibration p = sigmoid(logit / temperature + calib_bias), fitted on validation.
+        # Temperature-only calibration leaves calib_bias at 0.
         self.register_buffer("temperature", torch.ones(L))
+        self.register_buffer("calib_bias", torch.zeros(L))
         self.register_buffer("_thresholds", torch.full((L,), 0.5))
+        self.calibration_quality: dict[str, float] = {}  # per-label test ECE, filled by the engine
 
     def normalize(self, x01):
         if self._norm == "xrv":
@@ -209,15 +213,17 @@ class NeuroScanNet(ClassifierAdapter):
         return self.classifier(out)
 
     def logits_to_probs(self, logits):
-        return torch.sigmoid(logits / self.temperature.clamp_min(1e-3))
+        return torch.sigmoid(logits / self.temperature.clamp_min(1e-3) + self.calib_bias)
 
     @property
     def thresholds(self):
         return self._thresholds.detach().cpu()
 
-    def set_calibration(self, temperature, thresholds):
+    def set_calibration(self, temperature, thresholds, bias=None):
         self.temperature.copy_(torch.as_tensor(temperature, dtype=torch.float32))
         self._thresholds.copy_(torch.as_tensor(thresholds, dtype=torch.float32))
+        self.calib_bias.copy_(torch.as_tensor(0.0 if bias is None else bias, dtype=torch.float32)
+                              .expand_as(self.calib_bias))
 
     def param_groups(self, lr: float, backbone_lr_mult: float = 0.1, wd: float = 1e-4):
         return [
@@ -244,7 +250,10 @@ def load_checkpoint(path: str | Path, map_location: str = "cpu") -> NeuroScanNet
     if ckpt.get("format") != "neuroscan-v2":
         raise ValueError(f"{path} is not a NeuroScan v2 checkpoint")
     model = NeuroScanNet(ckpt["arch"], ckpt["labels"], ckpt["input_size"], ckpt["dropout"], pretrained=False)
-    model.load_state_dict(ckpt["state_dict"])
+    missing, unexpected = model.load_state_dict(ckpt["state_dict"], strict=False)
+    # Checkpoints written before Platt calibration existed have no calib_bias (it stays 0).
+    if unexpected or set(missing) - {"calib_bias"}:
+        raise RuntimeError(f"{path}: missing={missing} unexpected={unexpected}")
     model.provenance = {**model.provenance, **ckpt.get("extra", {}).get("provenance", {}),
                         "checkpoint": str(Path(path).name)}
     model.eval()

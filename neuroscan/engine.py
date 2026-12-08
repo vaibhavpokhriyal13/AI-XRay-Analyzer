@@ -13,6 +13,7 @@ interval ``mean ± z·σ`` contains the operating point.
 from __future__ import annotations
 
 import base64
+import json
 import os
 import time
 from dataclasses import dataclass, field
@@ -46,6 +47,12 @@ class EngineConfig:
     cam_method: str = os.environ.get("NEUROSCAN_CAM", "gradcam++")
     segmentation: bool = os.environ.get("NEUROSCAN_SEGMENTATION", "1") == "1"
     display_size: int = 512
+    # A trained model's probability is shown as "calibrated" only for labels whose held-out
+    # expected calibration error (from the run's metrics.json) is at most this.
+    max_ece: float = float(os.environ.get("NEUROSCAN_MAX_ECE", "0.10"))
+    # ECE is near zero for very rare labels whatever the model does, so it only certifies
+    # calibration when the test set has at least this many positives for the label.
+    min_ece_positives: int = int(os.environ.get("NEUROSCAN_MIN_ECE_POS", "100"))
     threads: int = int(os.environ.get("NEUROSCAN_THREADS", "0"))
 
 
@@ -85,7 +92,9 @@ class Engine:
         wdir = Path(self.cfg.weights_dir)
         for ckpt in sorted(wdir.glob("*/best.pt")) + sorted(wdir.glob("*.pt")):
             try:
-                self.members.append(load_checkpoint(ckpt))
+                model = load_checkpoint(ckpt)
+                self._attach_calibration_quality(model, ckpt.parent / "metrics.json")
+                self.members.append(model)
             except Exception as e:  # a bad file must not take the service down
                 print(f"[engine] skipping {ckpt}: {e}")
         for key in self.cfg.xrv_members:
@@ -104,6 +113,25 @@ class Engine:
                     self.labels.append(lbl)
         self.load_seconds = time.time() - t0
 
+    def _attach_calibration_quality(self, model: NeuroScanNet, metrics_path: Path) -> None:
+        """Read the run's own held-out ECE so the UI never presents an uncalibrated
+        number as a probability."""
+        model.calibration_quality, model.calibration_summary = {}, None
+        if not metrics_path.exists():
+            return
+        m = json.loads(metrics_path.read_text(encoding="utf-8"))
+        if m.get("synthetic_smoke_test"):
+            return
+        per = m.get("test", {}).get("per_label", {})
+        model.calibration_quality = {k: v.get("ece") for k, v in per.items()
+                                     if v.get("ece") is not None and v.get("n_pos", 0) >= self.cfg.min_ece_positives}
+        ok = [k for k, v in model.calibration_quality.items() if v <= self.cfg.max_ece]
+        model.calibration_summary = {
+            "method": m.get("calibration", {}).get("method", "temperature"),
+            "test_macro_ece": m.get("test", {}).get("macro_ece"),
+            "labels_within_max_ece": ok, "max_ece": self.cfg.max_ece, "min_positives": self.cfg.min_ece_positives,
+        }
+
     # ───────────────────────────────────── model card ─────────────────────────────────────
     def info(self) -> dict:
         members = []
@@ -111,7 +139,8 @@ class Engine:
             members.append({"name": m.name, "description": m.description,
                             "labels": [l for l, ok in zip(m.labels, m.valid_mask.tolist()) if ok and l],
                             "input_size": m.input_size, "provenance": m.provenance,
-                            "calibrated": isinstance(m, NeuroScanNet)})
+                            "calibrated": isinstance(m, NeuroScanNet),
+                            "calibration": getattr(m, "calibration_summary", None)})
         primary_is_ours = isinstance(self.primary, NeuroScanNet)
         return {
             "version": __version__,
@@ -189,7 +218,9 @@ class Engine:
                     per_label[lbl].append(scores[:, j])
                     member_means[lbl][m.name] = float(scores[:, j].mean())
                     if cal is not None and m is self.primary:
-                        calibrated[lbl] = float(cal[j])
+                        ece = getattr(m, "calibration_quality", {}).get(lbl)
+                        if ece is not None and ece <= self.cfg.max_ece:  # only show proven-calibrated p
+                            calibrated[lbl] = float(cal[j])
         timings["classification_ms"] = (time.time() - t) * 1000
 
         t = time.time()

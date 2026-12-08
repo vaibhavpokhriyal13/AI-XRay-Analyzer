@@ -151,6 +151,32 @@ def fit_temperature(logits: np.ndarray, y: np.ndarray, iters: int = 200) -> np.n
     return log_T.detach().exp().clamp(0.05, 20).numpy()
 
 
+def fit_platt(logits: np.ndarray, y: np.ndarray, iters: int = 300, l2: float = 1e-4) -> tuple[np.ndarray, np.ndarray]:
+    """Per-label Platt scaling p = sigmoid(a·z + b) by minimising validation NLL.
+
+    Unlike temperature scaling (b = 0) this can correct a systematic *shift* of the
+    logits — e.g. the upward bias that Asymmetric Loss introduces by discounting easy
+    negatives. Returns (a, b); a is constrained positive so ranking (AUROC) is unchanged.
+    """
+    import torch
+
+    z = torch.as_tensor(logits, dtype=torch.float64)
+    t = torch.as_tensor(y, dtype=torch.float64)
+    log_a = torch.zeros(z.shape[1], dtype=torch.float64, requires_grad=True)
+    b = torch.zeros(z.shape[1], dtype=torch.float64, requires_grad=True)
+    opt = torch.optim.LBFGS([log_a, b], lr=0.1, max_iter=iters, line_search_fn="strong_wolfe")
+
+    def closure():
+        opt.zero_grad()
+        loss = torch.nn.functional.binary_cross_entropy_with_logits(z * log_a.exp() + b, t)
+        loss = loss + l2 * (log_a.pow(2).sum() + b.pow(2).sum())
+        loss.backward()
+        return loss
+
+    opt.step(closure)
+    return log_a.detach().exp().clamp(1e-3, 1e3).numpy(), b.detach().numpy()
+
+
 def full_report(y: np.ndarray, p: np.ndarray, labels: list[str], thresholds: np.ndarray,
                 groups: np.ndarray | None = None, n_boot: int = 1000) -> dict:
     """Everything the project report needs for one split, as a JSON-serialisable dict."""

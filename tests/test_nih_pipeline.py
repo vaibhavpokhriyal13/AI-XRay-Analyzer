@@ -65,3 +65,15 @@ def test_nih_layout_train_eval_localize(tmp_path):
               "--out", str(out / "localization.json")])
     loc = json.loads((out / "localization.json").read_text())
     assert loc["contaminated_with_nih_training"] is False
+
+    # Evaluate-only re-calibration of the finished run (what the notebook does for run 1).
+    from neuroscan.evaluate import main as eval_main
+
+    first_created = m["created_utc"]
+    eval_main(["--checkpoint", str(out / "best.pt"), "--data-root", str(root), "--cache-dir", str(tmp_path / "cache"),
+               "--workers", "0", "--n-boot", "20", "--calibration", "temperature", "--note", "test re-run"])
+    m2 = json.loads((out / "metrics.json").read_text())
+    assert m2["note"] == "test re-run" and m2["calibration"]["method"] == "temperature"
+    assert (out / f"metrics.{first_created.replace(':', '')}.json").exists()  # previous evaluation archived
+    assert (out / "val_predictions.npz").exists() and (out / "test_predictions.npz").exists()
+    assert m2["test"]["n_patients"] == m["test"]["n_patients"]

@@ -107,10 +107,17 @@ docs/                 audit & roadmap, training/evaluation protocol, research no
 
 ## Results
 
-**No results produced by this project are reported here yet.** Numbers may only be copied from a
-`weights/<run>/metrics.json` produced by `neuroscan.evaluate` on the patient-disjoint NIH test split. The
-TorchXRayVision members used out of the box are third-party models; their published performance belongs to
-Cohen et al. (2022) and is not re-reported here.
+Full tables, training curve, localization and analysis: [docs/04_RESULTS.md](docs/04_RESULTS.md). Generated from
+`weights/dn121_chex_asl_224/metrics.json` (patient-disjoint official NIH test split: 25,596 images, 2,797 patients;
+patient-level bootstrap CIs).
+
+| Run | Test macro AUROC (95% CI) | Best finding | Macro ECE | Pointing game |
+|---|---|---|---|---|
+| 1 · DenseNet-121, CheXpert init, ASL, 12 ep | **0.730 (0.721–0.739)** | Cardiomegaly 0.855 (0.834–0.873) | 0.304 — **not calibrated** | 0.236 (Cardiomegaly 0.870) |
+
+Run 1 is below published baselines on this split (see the analysis) and its probabilities are not calibrated. The
+app therefore shows only threshold-relative scores for it. The TorchXRayVision ensemble members are third-party
+models; their published performance belongs to Cohen et al. (2022) and is not re-reported here.
 
 ## Credits
 

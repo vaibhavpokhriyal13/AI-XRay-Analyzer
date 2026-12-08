@@ -43,6 +43,7 @@ def parse_args(argv=None):
     ap.add_argument("--cache-size", type=int, default=256)
     ap.add_argument("--clahe", action="store_true")
     ap.add_argument("--loss", default="asl", choices=["asl", "bce", "wbce"])
+    ap.add_argument("--calibration", default="platt", choices=["platt", "temperature"])
     ap.add_argument("--epochs", type=int, default=12)
     ap.add_argument("--freeze-epochs", type=int, default=1, help="epochs with frozen backbone")
     ap.add_argument("--batch-size", type=int, default=64)
@@ -205,7 +206,8 @@ def main(argv=None):
 
     print(f"[neuroscan] best epoch {best_epoch} val mAUROC={best:.4f}; calibrating + evaluating on test …")
     results = calibrate_and_evaluate(out / "best.pt", dl_val, dl_test, groups["val"], groups["test"], device,
-                                     n_boot=args.n_boot, synthetic=args.synthetic, split_summary=summary)
+                                     n_boot=args.n_boot, synthetic=args.synthetic, split_summary=summary,
+                                     calibration=args.calibration)
     print(f"[neuroscan] TEST macro AUROC = {results['test']['macro_auroc']:.4f} "
           f"(95% CI {results['test']['macro_auroc_ci95']}) — written to {out / 'metrics.json'}")
 
