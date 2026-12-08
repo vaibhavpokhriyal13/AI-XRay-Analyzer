@@ -19,6 +19,7 @@ Configuration (environment variables):
 |----------|---------|---------|
 | `NEUROSCAN_WEIGHTS_DIR` | `weights/` | where trained runs are discovered |
 | `NEUROSCAN_XRV_MEMBERS` | `all,nih,chex,pc,mimic_ch` | pretrained ensemble members (empty = none) |
+| `NEUROSCAN_RUN` | best validation AUROC | trained run folder in `weights/` to load (one run only) |
 | `NEUROSCAN_TTA` | `4` | test-time augmentations per member (1–6) |
 | `NEUROSCAN_MC_SAMPLES` | `8` | MC-dropout samples for project-trained models |
 | `NEUROSCAN_Z` / `NEUROSCAN_MARGIN` | `1.0` / `0.08` | uncertainty interval width / borderline margin |

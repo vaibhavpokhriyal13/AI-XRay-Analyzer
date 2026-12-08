@@ -54,6 +54,37 @@ class EngineConfig:
     # calibration when the test set has at least this many positives for the label.
     min_ece_positives: int = int(os.environ.get("NEUROSCAN_MIN_ECE_POS", "100"))
     threads: int = int(os.environ.get("NEUROSCAN_THREADS", "0"))
+    # Which trained run in weights/ to load (folder name). Empty = the run with the highest
+    # *validation* macro AUROC, so the choice never looks at test results.
+    run: str = os.environ.get("NEUROSCAN_RUN", "")
+
+
+def select_trained_run(weights_dir: str | Path, requested: str = "") -> tuple[str | None, str]:
+    """Pick one trained run folder (``<run>/best.pt``) and say why.
+
+    Only one trained run is loaded: older runs are superseded experiments, and averaging a
+    weaker, differently-calibrated model into the ensemble would blur the uncertainty signal.
+    """
+    wdir = Path(weights_dir)
+    runs = sorted(p.parent.name for p in wdir.glob("*/best.pt"))
+    if not runs:
+        return None, "no trained run in weights/"
+    if requested:
+        if requested not in runs:
+            raise RuntimeError(f"NEUROSCAN_RUN={requested!r} not found; available: {runs}")
+        return requested, "set by NEUROSCAN_RUN"
+    scored = []
+    for r in runs:
+        try:
+            m = json.loads((wdir / r / "metrics.json").read_text())
+            v = None if m.get("synthetic_smoke_test") else m.get("validation", {}).get("macro_auroc")
+        except (OSError, ValueError, AttributeError):
+            v = None
+        scored.append((v if v is not None else -1.0, r))
+    best_val, best = max(scored)
+    if best_val < 0:
+        return runs[-1], "no validation metrics found; using the last run alphabetically"
+    return best, f"highest validation macro AUROC ({best_val:.3f}) among {len(runs)} run(s)"
 
 
 def op_normalize(p: torch.Tensor, thr: torch.Tensor) -> torch.Tensor:
@@ -90,7 +121,9 @@ class Engine:
         t0 = time.time()
         self.members: list[ClassifierAdapter] = []
         wdir = Path(self.cfg.weights_dir)
-        for ckpt in sorted(wdir.glob("*/best.pt")) + sorted(wdir.glob("*.pt")):
+        self.selected_run, self.run_selection = select_trained_run(wdir, self.cfg.run)
+        runs = [wdir / self.selected_run / "best.pt"] if self.selected_run else []
+        for ckpt in runs + sorted(wdir.glob("*.pt")):
             try:
                 model = load_checkpoint(ckpt)
                 self._attach_calibration_quality(model, ckpt.parent / "metrics.json")
@@ -146,6 +179,7 @@ class Engine:
             "version": __version__,
             "primary": self.primary.name,
             "primary_trained_by_this_project": primary_is_ours,
+            "trained_run": {"name": self.selected_run, "reason": self.run_selection},
             "members": members,
             "labels": self.labels,
             "uncertainty": {"method": "ensemble × test-time augmentation" + (" × MC-dropout" if primary_is_ours else ""),

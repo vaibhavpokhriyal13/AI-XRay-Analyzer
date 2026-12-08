@@ -118,8 +118,9 @@ def model_card():
         if m.get("synthetic_smoke_test"):
             continue  # never surface smoke-test numbers
         loc = mfile.parent / "localization.json"
-        evaluations.append({"run": mfile.parent.name, "metrics": m,
+        evaluations.append({"run": mfile.parent.name, "metrics": m, "in_use": mfile.parent.name == eng.selected_run,
                             "localization": json.loads(loc.read_text()) if loc.exists() else None})
+    evaluations.sort(key=lambda e: (not e["in_use"], e["run"]))  # the deployed run first
     card["evaluations"] = evaluations
     card["evaluation_note"] = (None if evaluations else
                                "No held-out evaluation produced by this project is available yet. Train with the "

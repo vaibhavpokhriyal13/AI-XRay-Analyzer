@@ -8,7 +8,8 @@ function Evaluation({ ev }) {
   const ci = (c) => (c ? `${fmt(c[0], 3)}–${fmt(c[1], 3)}` : '—');
   return (
     <div className="card">
-      <h2>Held-out test evaluation · run “{ev.run}”</h2>
+      <h2>Held-out test evaluation · run “{ev.run}”{' '}
+        <span className={`pill ${ev.in_use ? 'ready' : ''}`}>{ev.in_use ? 'in use' : 'superseded — not loaded'}</span></h2>
       <div className="small muted" style={{ marginBottom: 10 }}>
         {m.model.arch} @ {m.model.input_size}px · created {m.created_utc} · {t.n_images} images / {t.n_patients} patients ·
         bootstrap unit: {t.bootstrap?.unit} (n={t.bootstrap?.n_boot}). Calibration ({m.calibration?.method || 'temperature'} scaling) and
@@ -71,6 +72,7 @@ function Card() {
         <div className="small muted" style={{ marginBottom: 8 }}>
           Primary (explainability) model: <b>{card.primary}</b>
           {card.primary_trained_by_this_project ? ' — trained by this project.' : ' — third-party pretrained weights; no model trained by this project is loaded yet.'}
+          {card.trained_run?.name && <> Run <span className="mono">{card.trained_run.name}</span> selected: {card.trained_run.reason}.</>}
         </div>
         <table className="t">
           <thead><tr><th>Member</th><th>Architecture</th><th>Training data</th><th>Source</th><th>Labels</th></tr></thead>

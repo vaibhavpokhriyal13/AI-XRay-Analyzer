@@ -107,20 +107,23 @@ docs/                 audit & roadmap, training/evaluation protocol, research no
 
 ## Results
 
-Full tables, training curve, localization and analysis: [docs/04_RESULTS.md](docs/04_RESULTS.md). Generated from
-`weights/dn121_chex_asl_224/metrics.json` (patient-disjoint official NIH test split: 25,596 images, 2,797 patients;
+Full tables, training curves, localization, selective prediction and analysis: [docs/04_RESULTS.md](docs/04_RESULTS.md).
+Generated from `weights/<run>/metrics.json` (patient-disjoint official NIH test split: 25,596 images, 2,797 patients;
 patient-level bootstrap CIs).
 
 | Run | Test macro AUROC (95% CI) | Best finding | Macro ECE | Pointing game |
 |---|---|---|---|---|
-| 1 · DenseNet-121, CheXpert init, ASL, 12 ep | **0.730 (0.721–0.739)** | Cardiomegaly 0.855 (0.834–0.873) | 0.304 — **not calibrated** | 0.236 (Cardiomegaly 0.870) |
+| 1 · DenseNet-121, CheXpert init, ASL, 12 ep | 0.730 (0.721–0.739) | Cardiomegaly 0.855 (0.834–0.873) | 0.304 — not calibrated | 0.236 |
+| **2 · same, BCE, full-network lr 1e-4, 20 ep — in the app** | **0.764 (0.756–0.772)** | Cardiomegaly 0.884 (0.868–0.898) | **0.012** (Platt) | 0.306 (Cardiomegaly 0.966) |
 
-Run 1 is below published baselines on this split (see the analysis) and its probabilities are not calibrated. The
-app therefore shows only threshold-relative scores for it. The TorchXRayVision ensemble members are third-party
-models; their published performance belongs to Cohen et al. (2022) and is not re-reported here.
+Run 2 improves on run 1 with non-overlapping confidence intervals and has calibrated probabilities for 13 of 14
+findings. It is still below published baselines on this split (~0.80–0.82), and localization is poor for small or thin
+findings (Nodule, Pneumothorax). The app loads the run with the best *validation* AUROC. The TorchXRayVision ensemble
+members are third-party models; their published performance belongs to Cohen et al. (2022) and is not re-reported here.
+These are research results on one public dataset, not evidence of clinical performance.
 
 ## Credits
 
 TorchXRayVision (Cohen et al., MIDL 2022) — pretrained DenseNet-121 members and the ChestX-Det PSPNet segmenter.
 NIH ChestX-ray14 (Wang et al., CVPR 2017). Asymmetric Loss (Ridnik et al., ICCV 2021). Grad-CAM (Selvaraju et al.,
-ICCV 2017), Grad-CAM++ (Chattopadhay et al., WACV 2018). Temperature scaling (Guo et al., ICML 2017).
+ICCV 2017), Grad-CAM++ (Chattopadhay et al., WACV 2018). Temperature scaling (Guo et al., ICML 2017). Platt scaling (Platt, 1999).
