@@ -183,7 +183,8 @@ class Engine:
             "trained_run": {"name": self.selected_run, "reason": self.run_selection},
             "members": members,
             "labels": self.labels,
-            "uncertainty": {"method": "ensemble × test-time augmentation" + (" × MC-dropout" if primary_is_ours else ""),
+            "uncertainty": {"method": " × ".join((["ensemble"] if len(self.members) > 1 else [])
+                                                 + ["test-time augmentation"] + (["MC-dropout"] if primary_is_ours else [])),
                             "tta": self.cfg.tta, "mc_samples": self.cfg.mc_samples if primary_is_ours else 0,
                             "interval": f"mean ± {self.cfg.z}σ; indeterminate if it contains 0.5 and "
                                         f"|mean − 0.5| ≤ {self.cfg.borderline_margin}"},
