@@ -2,7 +2,6 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
-import { Activity } from 'lucide-react';
 import { api, API_BASE } from '@/lib/api';
 
 export function useHealth() {
@@ -26,19 +25,19 @@ export function useHealth() {
   return health;
 }
 
-function HealthPill({ health }) {
+function EngineState({ health }) {
   const s = health.status;
   const cls = s === 'ready' ? 'ready' : s === 'loading' || s === 'connecting' ? 'loading' : 'error';
+  const n = health.members?.length || 0;
   const text = {
-    ready: `Engine ready · ${health.members?.length || 0} models`,
+    ready: `Engine ready, ${n} model${n === 1 ? '' : 's'}`,
     loading: 'Loading models…',
     connecting: 'Connecting…',
     offline: 'Backend offline',
     error: 'Engine error',
   }[s] || s;
   return (
-    <span className={`pill ${cls}`} title={health.error || API_BASE}>
-      <span className="dot" />
+    <span className={`engine ${cls}`} role="status" title={health.error || API_BASE}>
       {text}
     </span>
   );
@@ -50,25 +49,25 @@ export default function Shell({ title, children }) {
   return (
     <div className="shell">
       <Head>
-        <title>{title ? `${title} · NeuroScan AI` : 'NeuroScan AI'}</title>
+        <title>{title ? `${title}, NeuroScan AI` : 'NeuroScan AI'}</title>
+        <meta name="description" content="Research workstation for multi-label chest radiograph analysis with explainability and uncertainty." />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
       </Head>
       <header className="topbar">
-        <div className="brand">
-          <span className="brand-mark"><Activity size={17} /></span>
-          NeuroScan AI
-          <span className="dim small" style={{ fontWeight: 500 }}>Chest Radiograph Intelligence · v2 research</span>
-        </div>
-        <nav className="nav">
-          <Link href="/" className={router.pathname === '/' ? 'active' : ''}>Workstation</Link>
-          <Link href="/model" className={router.pathname === '/model' ? 'active' : ''}>Model card & evaluation</Link>
+        <Link href="/" className="brand" aria-label="NeuroScan AI, workstation">
+          <span className="wordmark">NeuroScan AI</span>
+          <span className="brand-sub">Chest radiograph intelligence, v2 research</span>
+        </Link>
+        <nav className="nav" aria-label="Primary">
+          <Link href="/" aria-current={router.pathname === '/' ? 'page' : undefined}>Workstation</Link>
+          <Link href="/model" aria-current={router.pathname === '/model' ? 'page' : undefined}>Model card & evaluation</Link>
         </nav>
         <div className="grow" />
-        <HealthPill health={health} />
+        <EngineState health={health} />
       </header>
       <div className="disclaimer">
-        <strong>Research prototype — not a medical device.</strong> Not cleared or validated for clinical use. Outputs are
+        <strong>Research prototype, not a medical device.</strong> Not cleared or validated for clinical use. Outputs are
         model estimates that must be reviewed by a qualified radiologist.
       </div>
       {typeof children === 'function' ? children(health) : children}

@@ -64,49 +64,54 @@ function Workstation({ health }) {
 
   return (
     <div className="ws">
-      <aside className="col no-print">
+      <aside className="col no-print" aria-label="New study and worklist">
         <Worklist studies={studies} activeId={result?.study_id} onSelect={open} onDelete={remove} onUpload={upload}
           busy={busy} ready={ready} />
       </aside>
 
-      <section className="col no-print" style={{ overflow: 'hidden' }}>
+      <section className="col viewer-col no-print" aria-label="Image viewer">
         <Viewer result={result} selected={selected} />
       </section>
 
-      <aside className="col">
+      <aside className="col" aria-label="Findings and report">
         {!ready && (
           <div className="section">
             <div className={`callout ${health.status === 'offline' || health.status === 'error' ? 'err' : 'warn'} small`}>
               {health.status === 'offline'
                 ? <>Inference service unreachable. Start it with <code className="mono">npm run backend</code> from the repository root.</>
-                : health.status === 'error' ? `Engine failed to load: ${health.error}` : 'Loading models — first start downloads ~250 MB of pretrained weights.'}
+                : health.status === 'error' ? `Engine failed to load: ${health.error}` : 'Loading models. The first start downloads about 250 MB of pretrained weights.'}
             </div>
           </div>
         )}
         {error && <div className="section"><div className="callout err small">{error}</div></div>}
         {!result && ready && (
           <div className="section stack small muted">
-            <b style={{ color: 'var(--text)' }}>How it works</b>
-            <span>1. Quality gate and chest-anatomy check reject non-radiographs and unusable images.</span>
-            <span>2. An ensemble of DenseNet-121 models (trained at different institutions) scores {health.members?.length ? 'every finding' : 'each finding'}, with test-time augmentation; their spread is the uncertainty.</span>
-            <span>3. Grad-CAM++ heatmaps are mapped onto segmented lung zones and the heart; the cardiothoracic ratio is measured.</span>
-            <span>4. A deterministic report is rendered where every sentence links to its evidence.</span>
+            <h2 className="panel-title">How it works</h2>
+            <ol className="steps">
+              <li>Quality gate and chest-anatomy check reject non-radiographs and unusable images.</li>
+              <li>An ensemble of DenseNet-121 models (trained at different institutions) scores {health.members?.length ? 'every finding' : 'each finding'}, with test-time augmentation; their spread is the uncertainty.</li>
+              <li>Grad-CAM++ heatmaps are mapped onto segmented lung zones and the heart; the cardiothoracic ratio is measured.</li>
+              <li>A deterministic report is rendered where every sentence links to its evidence.</li>
+            </ol>
           </div>
         )}
         {result && (
           <>
-            <div className="tabs">
+            <div className="tabs" role="tablist" aria-label="Study panels">
               {TABS.map(([k, label]) => (
-                <button key={k} className={`tab ${tab === k ? 'active' : ''}`} onClick={() => setTab(k)}>{label}</button>
+                <button key={k} type="button" role="tab" aria-selected={tab === k} className="tab" onClick={() => setTab(k)}>{label}</button>
               ))}
             </div>
             {result.status === 'rejected' && (
               <div className="section stack">
                 <div className="callout err small">{result.message}</div>
                 {pending && (
-                  <button className="btn sm" onClick={() => upload(pending.file, pending.reference, true)} disabled={busy}>
-                    Analyse anyway (research override — results unreliable)
-                  </button>
+                  <div className="row wrap">
+                    <button type="button" className="btn sm" onClick={() => upload(pending.file, pending.reference, true)} disabled={busy}>
+                      Analyse anyway
+                    </button>
+                    <span className="note">Research override, results unreliable.</span>
+                  </div>
                 )}
               </div>
             )}

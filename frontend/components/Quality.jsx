@@ -1,8 +1,6 @@
 import { Fragment } from 'react';
 import { fmt } from '@/lib/api';
 
-const ICON = { pass: '✓', warn: '!', fail: '✕' };
-const COL = { pass: 'var(--neg)', warn: 'var(--ind)', fail: 'var(--pos)' };
 
 export default function Quality({ result }) {
   const qc = result.quality;
@@ -12,35 +10,35 @@ export default function Quality({ result }) {
     <>
       <div className="section stack">
         <div className="row between">
-          <b className="small">Input quality & out-of-distribution gate</b>
-          <span className="status" style={{ color: COL[qc.overall], background: 'var(--panel-2)' }}>{qc.overall}</span>
+          <h3 className="panel-title">Input quality & out-of-distribution gate</h3>
+          <span className={`chip ${qc.overall}`}>{qc.overall}</span>
         </div>
         {qc.checks.map((c) => (
-          <div key={c.check} className="row small" style={{ alignItems: 'flex-start' }}>
-            <span className="mono" style={{ color: COL[c.status], width: 14 }}>{ICON[c.status]}</span>
-            <span className="grow"><b>{c.check.replace(/_/g, ' ')}</b> <span className="muted">— {c.detail}</span></span>
+          <div key={c.check} className="check">
+            <span className={`chip ${c.status}`}>{c.status}</span>
+            <span><span className="strong">{c.check.replace(/_/g, ' ')}</span><br /><span className="muted">{c.detail}</span></span>
           </div>
         ))}
-        <div className="tiny dim">Studies failing a check are not analysed (no findings are shown) unless explicitly forced.</div>
+        <div className="note">Studies failing a check are not analysed (no findings are shown) unless explicitly forced.</div>
       </div>
 
       <div className="section stack">
-        <b className="small">Anatomy (ChestX-Det segmentation)</b>
+        <h3 className="panel-title">Anatomy (ChestX-Det segmentation)</h3>
         <dl className="kv">
           <dt>Right lung area</dt><dd>{fmt((checks.lung_area_fraction?.right ?? 0) * 100, 1)}% of image</dd>
           <dt>Left lung area</dt><dd>{fmt((checks.lung_area_fraction?.left ?? 0) * 100, 1)}% of image</dd>
           <dt>Cardiac area</dt><dd>{fmt((checks.heart_area_fraction ?? 0) * 100, 1)}% of image</dd>
           {ctr && <>
-            <dt>CTR (approx.)</dt><dd style={{ color: ctr.value > 0.5 ? 'var(--ind)' : undefined }}>{fmt(ctr.value, 3)}</dd>
+            <dt>CTR (approx.)</dt><dd className={ctr.value > 0.5 ? 'flag' : undefined}>{fmt(ctr.value, 3)}{ctr.value > 0.5 ? ', above 0.50' : ''}</dd>
             <dt>Heart / thorax</dt><dd>{ctr.heart_width_px} / {ctr.thoracic_width_px} px @512</dd>
           </>}
         </dl>
-        {ctr && <div className="tiny dim">{ctr.method}. {ctr.reference}.</div>}
+        {ctr && <div className="note">{ctr.method}. {ctr.reference}.</div>}
       </div>
 
       {Object.keys(result.image?.dicom || {}).length > 0 && (
         <div className="section stack">
-          <b className="small">DICOM acquisition (non-identifying tags only)</b>
+          <h3 className="panel-title">DICOM acquisition (non-identifying tags only)</h3>
           <dl className="kv">
             {Object.entries(result.image.dicom).map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{Array.isArray(v) ? v.join(' × ') : v}</dd></Fragment>)}
           </dl>
@@ -48,7 +46,7 @@ export default function Quality({ result }) {
       )}
 
       <div className="section stack">
-        <b className="small">Pipeline timings (CPU)</b>
+        <h3 className="panel-title">Pipeline timings (CPU)</h3>
         <dl className="kv">
           {Object.entries(result.timings_ms || {}).map(([k, v]) => (
             <Fragment key={k}><dt>{k.replace('_ms', '')}</dt><dd>{fmt(v, 0)} ms</dd></Fragment>
