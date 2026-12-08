@@ -1,20 +1,26 @@
 # Render Blueprint for the NeuroScan inference API.
-# Memory measured locally after one analysis: 1 model, no segmentation ≈ 400 MB; 1 model + segmentation
-# ≈ 820 MB; full ensemble (5 models + segmentation) ≈ 1 GB. The free/starter plans have 512 MB, so they run the slim
-# configuration below. On a 2 GB plan, remove NEUROSCAN_XRV_MEMBERS and NEUROSCAN_SEGMENTATION to get everything.
+# The trained model is not in git: the build downloads it from a GitHub Release and verifies its SHA-256
+# (python -m neuroscan.fetch_weights). To deploy a new run, upload a new zip to a release and change both values.
+# Memory measured locally after one analysis: trained model only, no segmentation, TTA 2 ≈ 400 MB (fits the
+# 512 MB free plan). Full ensemble (5 pretrained members + segmentation) ≈ 1 GB: on a 2 GB plan, remove
+# NEUROSCAN_XRV_MEMBERS and NEUROSCAN_SEGMENTATION to get everything.
 services:
   - type: web
     name: neuroscan-api
     runtime: python
     plan: free
-    buildCommand: pip install -r requirements.txt
+    buildCommand: pip install -r requirements.txt && python -m neuroscan.fetch_weights
     startCommand: uvicorn backend.app:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/v1/health
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.9
+      - key: NEUROSCAN_WEIGHTS_URL
+        value: https://github.com/vaibhavpokhriyal13/AI-XRay-Analyzer/releases/download/model-run2/neuroscan-model-run2.zip
+      - key: NEUROSCAN_WEIGHTS_SHA256
+        value: af2cbed7c7b2026577d2725d4ad0563bad16336f10949990a8dae225c4374765
       - key: NEUROSCAN_XRV_MEMBERS
-        value: all
+        value: none
       - key: NEUROSCAN_SEGMENTATION
         value: "0"
       - key: NEUROSCAN_TTA

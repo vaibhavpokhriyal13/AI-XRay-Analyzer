@@ -75,16 +75,25 @@ Open http://localhost:3000. Typical CPU latency is ~8–10 s per study (segmenta
 ensemble ≈ 2.5–3.5 s, Grad-CAM++ for all labels ≈ 0.3 s). Set `NEUROSCAN_XRV_MEMBERS=all` and `NEUROSCAN_TTA=1`
 for a fast single-model mode.
 
-Tests: `.venv\Scripts\python -m pytest -q tests` (21 tests: leakage, metrics, calibration, DICOM, QC, Grad-CAM,
+Tests: `.venv\Scripts\python -m pytest -q tests` (34 tests: leakage, metrics, calibration, DICOM, QC, Grad-CAM,
 report grounding, training smoke run, NIH-layout end-to-end run, API round-trip).
 
 ## Deploying the backend (Render)
 
-`render.yaml` and the root `requirements.txt` (CPU-only PyTorch) configure a Render web service:
-start command `uvicorn backend.app:app --host 0.0.0.0 --port $PORT`, health check `/api/v1/health`. The free plan
-(512 MB) runs a slim mode — one model, no anatomy segmentation (≈ 400 MB measured). That mode has no CTR, no
-lung-zone attribution and no anatomy out-of-distribution gate. The full system needs ≈ 1 GB (a 2 GB plan, or any
-host with more memory). Point the frontend at the service with `NEXT_PUBLIC_BACKEND_URL`.
+`render.yaml` and the root `requirements.txt` (CPU-only PyTorch) configure a Render web service: start command
+`uvicorn backend.app:app --host 0.0.0.0 --port $PORT` run from the **repository root** (Root Directory empty),
+health check `/api/v1/health`.
+
+**Model hosting.** Trained weights are not in git. They are published as a zip on a GitHub Release, and the build
+step `python -m neuroscan.fetch_weights` downloads it, verifies its SHA-256 (the build fails on a mismatch) and
+extracts it into `weights/`. It reads `NEUROSCAN_WEIGHTS_URL` and `NEUROSCAN_WEIGHTS_SHA256`. To deploy a new run,
+zip `<run>/best.pt`, `metrics.json` and `localization.json`, attach it to a new release, and update both variables.
+
+The free plan (512 MB) runs a slim mode: the trained model only (`NEUROSCAN_XRV_MEMBERS=none`), no anatomy
+segmentation, TTA 2 (≈ 400 MB and ≈ 3 s per study, measured locally). Uncertainty then comes from TTA × MC-dropout
+rather than an ensemble, and there is no CTR, lung-zone attribution or anatomy out-of-distribution gate. The full
+system needs ≈ 1 GB (a 2 GB plan, or any host with more memory). Point the frontend at the service with
+`NEXT_PUBLIC_BACKEND_URL`.
 
 ## Training your own model (free cloud GPU)
 

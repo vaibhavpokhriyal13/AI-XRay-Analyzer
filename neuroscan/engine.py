@@ -37,7 +37,8 @@ from .xai import cam_to_boxes, cam_to_rgba_png, class_activation_maps
 class EngineConfig:
     weights_dir: str = os.environ.get("NEUROSCAN_WEIGHTS_DIR", str(Path(__file__).resolve().parents[1] / "weights"))
     xrv_members: list[str] = field(default_factory=lambda: [
-        m for m in os.environ.get("NEUROSCAN_XRV_MEMBERS", "all,nih,chex,pc,mimic_ch").split(",") if m])
+        m for m in os.environ.get("NEUROSCAN_XRV_MEMBERS", "all,nih,chex,pc,mimic_ch").split(",")
+        if m and m.strip().lower() != "none"])  # "none" = no pretrained members (hosts can't always set "")
     tta: int = int(os.environ.get("NEUROSCAN_TTA", "4"))
     mc_samples: int = int(os.environ.get("NEUROSCAN_MC_SAMPLES", "8"))
     z: float = float(os.environ.get("NEUROSCAN_Z", "1.0"))

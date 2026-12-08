@@ -35,3 +35,6 @@ weights/**/*.npz
 !weights/README.md
 *.u8
 .pytest_cache/
+
+# Release assets (built locally, uploaded to GitHub Releases)
+dist/
