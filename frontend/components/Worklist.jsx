@@ -63,6 +63,7 @@ export default function Worklist({ studies, activeId, onSelect, onDelete, onUplo
         Worklist <span className="muted">sorted by AI triage</span>
       </div>
       {studies.length === 0 && <div className="section note">No studies yet. Drop a chest X-ray above to start one.</div>}
+      <div className="worklist">
       {studies.map((s) => (
         <div key={s.id} className="study" aria-current={s.id === activeId ? 'true' : undefined} onClick={() => onSelect(s.id)}
           role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onSelect(s.id)}>
@@ -82,6 +83,7 @@ export default function Worklist({ studies, activeId, onSelect, onDelete, onUplo
           </div>
         </div>
       ))}
+      </div>
     </>
   );
 }

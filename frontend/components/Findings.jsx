@@ -67,6 +67,7 @@ export default function Findings({ result, selected, onSelect }) {
       </div>
 
       {rows.length === 0 && <div className="section note">No finding above the operating point. Tick “show all” to inspect every score.</div>}
+      <div className="frow-list">
       {rows.map((f) => (
         <div key={f.label} className="frow-wrap">
           <button type="button" className="frow" aria-pressed={selected === f.label} aria-expanded={open === f.label}
@@ -97,6 +98,7 @@ export default function Findings({ result, selected, onSelect }) {
           )}
         </div>
       ))}
+      </div>
     </>
   );
 }

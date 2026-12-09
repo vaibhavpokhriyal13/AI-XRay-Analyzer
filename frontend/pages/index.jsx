@@ -73,7 +73,7 @@ function Workstation({ health }) {
         <Viewer result={result} selected={selected} />
       </section>
 
-      <aside className="col" aria-label="Findings and report">
+      <aside className="col sheet" aria-label="Findings and report">
         {!ready && (
           <div className="section">
             <div className={`callout ${health.status === 'offline' || health.status === 'error' ? 'err' : 'warn'} small`}>
@@ -85,8 +85,8 @@ function Workstation({ health }) {
         )}
         {error && <div className="section"><div className="callout err small">{error}</div></div>}
         {!result && ready && (
-          <div className="section stack small muted">
-            <h2 className="panel-title">How it works</h2>
+          <div className="section stack small muted how">
+            <h2>How it works</h2>
             <ol className="steps">
               <li>Quality gate and chest-anatomy check reject non-radiographs and unusable images.</li>
               <li>An ensemble of DenseNet-121 models (trained at different institutions) scores {health.members?.length ? 'every finding' : 'each finding'}, with test-time augmentation; their spread is the uncertainty.</li>

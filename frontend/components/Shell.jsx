@@ -56,7 +56,7 @@ export default function Shell({ title, children }) {
       </Head>
       <header className="topbar">
         <Link href="/" className="brand" aria-label="NeuroScan AI, workstation">
-          <span className="wordmark">NeuroScan AI</span>
+          <span className="wordmark">NeuroScan <em>AI</em></span>
           <span className="brand-sub">Chest radiograph intelligence, v2 research</span>
         </Link>
         <nav className="nav" aria-label="Primary">

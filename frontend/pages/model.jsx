@@ -87,8 +87,11 @@ function Card() {
   if (!card) return <div className="page"><div className="loading-row" role="status"><span className="spinner" aria-hidden="true" /> Loading model card…</div></div>;
   return (
     <div className="page">
+      <header className="page-hero">
+        <span className="eyebrow">Model card</span>
+        <h1>Evaluation, calibration and intended use</h1>
+      </header>
       <section className="page-section">
-        <h1 className="visually-hidden">Model card and evaluation</h1>
         <h2>Intended use</h2>
         <p className="lede">{card.intended_use}</p>
         <p className="lede muted">{card.disclaimer}</p>
