@@ -335,7 +335,8 @@ table.t td.person { color: var(--color-accent); }
 .report-disclaimer { margin: var(--space-lg) 0 var(--space-xs); }
 .narrative { margin-top: var(--space-xl); padding: var(--space-md); border-radius: var(--radius-soft); background: var(--color-paper-3); }
 .narrative h3 { margin: 0; font-size: 1.2rem; }
-.callout.struck { color: var(--color-muted); }
+.narrative .callout:not(.ok):not(.err):not(.warn) { padding: var(--space-md); background: var(--color-paper-2); box-shadow: var(--shadow-card); font-size: var(--text-sm); line-height: 1.7; color: var(--color-ink); }
+.callout.struck, .narrative .callout.struck { color: var(--color-muted); }
 .violations { margin: 0; padding-left: var(--space-md); font-size: var(--text-xs); color: var(--color-bad); }
 .kv dd.flag { color: var(--color-bad); }
 select.multi { min-height: 96px; }
